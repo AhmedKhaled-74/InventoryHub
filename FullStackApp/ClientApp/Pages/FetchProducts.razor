@@ -1,0 +1,138 @@
+@page "/fetchproducts"
+@using System.Net.Http.Json
+@using System.Text.Json
+@inject HttpClient Http
+
+@* InventoryHub - FetchProducts Component
+   This component was developed with assistance from Microsoft Copilot for:
+   - Initial integration code generation (Activity 1)
+   - API route debugging and error handling (Activity 2)
+   - JSON deserialization with nested objects (Activity 3)
+   - Performance optimization to prevent redundant API calls (Activity 4)
+*@
+
+<h3>Product List</h3>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">
+        <strong>Error:</strong> @errorMessage
+    </div>
+}
+
+<ul>
+    @if (products != null)
+    {
+        foreach (var product in products)
+        {
+            <li>
+                <strong>@product.Name</strong> - $@product.Price
+                @if (product.Category != null)
+                {
+                    <span class="badge bg-secondary ms-2">@product.Category.Name</span>
+                }
+                <br />
+                <small class="text-muted">Stock: @product.Stock | ID: @product.Id</small>
+            </li>
+        }
+    }
+    else if (!isLoading)
+    {
+        <li>No products available.</li>
+    }
+    else
+    {
+        <li>Loading...</li>
+    }
+</ul>
+
+@code {
+    private Product[]? products;
+    private string? errorMessage;
+    private bool isLoading = true;
+    private bool hasLoaded = false; // Performance optimization: Prevent redundant API calls
+
+    // Copilot suggested adding a flag to prevent multiple simultaneous API calls
+    // This optimization reduces unnecessary network requests when component re-renders
+    protected override async Task OnInitializedAsync()
+    {
+        // Only fetch data if not already loaded (performance optimization)
+        if (hasLoaded) return;
+        
+        hasLoaded = true;
+        await LoadProductsAsync();
+    }
+
+    // Extracted to separate method for better maintainability
+    // Copilot helped refactor this to improve code organization
+    private async Task LoadProductsAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            // API route was updated from /api/products to /api/productlist in Activity 2
+            // Copilot assisted in debugging the route mismatch issue
+            var response = await Http.GetAsync("http://localhost:5246/api/productlist");
+            response.EnsureSuccessStatusCode();
+            
+            // Copilot suggested using ReadAsStringAsync for better error handling (Activity 2)
+            var json = await response.Content.ReadAsStringAsync();
+            
+            // JSON deserialization with nested Category objects (Activity 3)
+            // Copilot helped implement proper handling of nested JSON structures
+            products = JsonSerializer.Deserialize<Product[]>(json);
+            
+            if (products == null)
+            {
+                errorMessage = "Failed to deserialize product data. The API response may be empty or invalid.";
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            // Comprehensive error handling suggested by Copilot (Activity 2)
+            errorMessage = $"Request error: {ex.Message}. Please ensure the ServerApp is running.";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        catch (JsonException ex)
+        {
+            // Specific JSON exception handling for malformed responses (Activity 2)
+            // Copilot identified the need for JsonException catch block
+            errorMessage = $"JSON deserialization error: {ex.Message}. The API response may be malformed.";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        catch (TaskCanceledException ex)
+        {
+            errorMessage = $"Request timeout: {ex.Message}. The API may be taking too long to respond.";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An unexpected error occurred: {ex.Message}";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Product model with nested Category - Structure suggested by Copilot (Activity 3)
+    public class Product
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public double Price { get; set; }
+        public int Stock { get; set; }
+        public Category? Category { get; set; }
+    }
+
+    // Category model for nested JSON structure
+    public class Category
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+}
+
